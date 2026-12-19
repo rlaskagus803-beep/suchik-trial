@@ -207,7 +207,7 @@
     S.ver = S.ver || {}; S.sig = S.sig || {}; S.adopt = S.adopt || {};
     const sig = shownDrafts.map(d => d.key).join(';');
     S.manual = S.manual || {};
-    if (S.sig[r] !== sig) { S.sig[r] = sig; S.ver[r] = (S.ver[r] || 0) + 1; S.manual[r] = false; SIM.save(); }
+    if (S.sig[r] !== sig) { S.sig[r] = sig; S.ver[r] = (S.ver[r] || 0) + 1; SIM.save(); }
     const ver = S.ver[r];
     // 가장 확률 높은 후보를 자동으로 적용 (플레이어가 폴더에서 직접 고르면 그 선택을 유지)
     if (!S.manual[r] && shownDrafts.length && shownDrafts[0].key !== cur && !S.rooms[r].clear) { applyDraft(0, `v${ver}a`, true); return; }
@@ -227,11 +227,13 @@
     });
     const onIdx = shownDrafts.findIndex(d => d.key === cur);
     const n = shownDrafts.length, open = folderOpen === r;
-    const folder = n ? `<button class="folder${open ? ' open' : ''}" data-folder aria-expanded="${open}"><i class="ftab"></i><span class="fname">v${ver}</span><span class="fcount">${n}</span></button>` : '';
+    const better = S.manual[r] && n && !RSclear(r) && (onIdx < 0 || shownDrafts[0].surv > shownDrafts[onIdx].surv + 0.001) && shownDrafts[0].key !== cur;
+    const folder = n ? `<button class="folder${open ? ' open' : ''}${better && !open ? ' hint' : ''}" data-folder aria-expanded="${open}"><i class="ftab"></i><span class="fname">v${ver}</span><span class="fcount">${n}</span></button>` : '';
     const shown = open ? cards.join('') : (onIdx >= 0 ? cards[onIdx] : '');
     $('#drafts').innerHTML = folder + `<div class="fbody${open ? ' open' : ''}">${shown}</div>`;
     $('#trayRoom').textContent = R.short;
   }
+  const RSclear = r => S.rooms[r] && S.rooms[r].clear;
   let folderOpen = null;
   function applyDraft(i, label, auto) {
     const d = shownDrafts[i]; if (!d) return;
@@ -257,7 +259,7 @@
     $('#cgs').innerHTML = D.ROOM_ORDER.map(r => cgOpen(r)
       ? `<button class="cg${S.cgSeen[r] ? '' : ' hint'}" data-cg="${r}" aria-label="${D.ROOMS[r].name} 기록 영상"><video src="${CG[r]}#t=6" muted playsinline preload="metadata"></video><b>${D.ROOMS[r].name}</b></button>`
       : `<div class="cg lock" aria-label="잠김"></div>`).join('');
-    $('#winToggle').classList.toggle('hint', (S.mail || 0) > 0 || Object.keys(CG).some(r => cgOpen(r) && !S.cgSeen[r]));
+    $('#winToggle').classList.toggle('hint', S.firstClue === 'tip' || (S.mail || 0) > 0 || Object.keys(CG).some(r => cgOpen(r) && !S.cgSeen[r]));
   }
   // 조각함: 방마다 모은 조각과 모으는 중인 조각. 의심스러운 조각은 버릴 수 있다
   function srcIcon(src) { src = src || ''; return src.includes('실종') ? 'door' : src.includes('바디캠') ? 'cam' : src.includes('둘러') ? 'eye' : src.includes('조사') ? 'hand' : src.includes('잔류') ? 'torch' : src.includes('기록') ? 'pen' : 'eye'; }
@@ -353,7 +355,8 @@
     if (t.closest('#resetBtn')) { openReset(); return; }
     const cgb = t.closest('[data-cg]');
     if (cgb) { const r = cgb.dataset.cg; S.cgSeen = S.cgSeen || {}; S.cgSeen[r] = true; SIM.save(); renderCG(); dialog(`<video class="cgview" src="${CG[r]}" autoplay loop muted playsinline></video><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="close">닫기</button></div>`, 'camDlg'); return; }
-    if (t.closest('#strip') || t.closest('#winToggle')) { const o = $('#office').classList.toggle('closed'); $('#winToggle').setAttribute('aria-expanded', !o); $('#winToggle').classList.toggle('on', !o); if (!o) { renderAll(); const ml = SIM.takeMail(); if (ml.length) { openLogs(ml); renderTop(); } renderCG(); } return; }
+    if (t.closest('#strip') && S.tapes[0] && !replay) { const rc = strip.getBoundingClientRect(); if ((e.clientX - rc.left) / rc.width * SW > 922) { const tp = S.tapes[0]; replay = { tape: tp, cuts: cutsOf(tp.m, tp.infos, tp.r), t0: secs(), gathered: [] }; snd('tick'); return; } }
+    if (t.closest('#strip') || t.closest('#winToggle')) { const o = $('#office').classList.toggle('closed'); $('#winToggle').setAttribute('aria-expanded', !o); $('#winToggle').classList.toggle('on', !o); if (!o) { if (S.firstClue === 'tip') { S.firstClue = 'done'; openSect = 'book'; SIM.save(); } renderAll(); const ml = SIM.takeMail(); if (ml.length) { openLogs(ml); renderTop(); } renderCG(); } return; }
   });
   const SECTS = ['book', 'staff', 'ups', 'cg']; let kbi = 0;
   document.addEventListener('keydown', e => {
@@ -562,6 +565,16 @@
   // 귀환 처리
   function onReturn(rep) {
     rep.gathered = rep.pieces.map(pid => ({ pid, ...SIM.gather(pid, srcLabel(rep, pid), rep.r) }));
+    // 게임 첫 귀환: 첫 단서 하나는 바로 완성시키고 한 번만 알려 준다
+    if (!S.firstClue && rep.pieces.length) {
+      const pid = rep.pieces.find(p => p === (D.ROOMS[rep.r].first || {}).note) || rep.pieces[0];
+      const g = rep.gathered.find(x => x.pid === pid);
+      if (g && !g.done) { SIM.collect(pid, srcLabel(rep, pid), rep.r); g.done = true; g.n = g.need; S.frag[pid + '@' + rep.r] = 0; }
+      S.firstClue = 'tip';
+    }
+    // 띠에 남는 "지난 근무" 한 줄
+    const who = rep.deaths.map(d => `${d.name} ${d.missing ? '실종' : '사망'}`).concat(rep.vanished ? [`${rep.vanished} 사라짐`] : []);
+    S.lastSum = { day: rep.day, r: rep.r, text: (who.length ? who.join(' · ') : '전원 귀환') + (rep.pieces.length ? ` · 조각 ${rep.pieces.length}` : '') + (rep.cleared ? ' · 안정화!' : ''), bad: who.length > 0, at: SIM.now() };
     SIM.save();
     const R = D.ROOMS[rep.r];
     const all = rep.survivors.length === 0;
@@ -756,13 +769,21 @@
     sx.drawImage(iconImg('coin'), 944, 54, 24, 24);
     txt(`예산 ${S.budget}`, 976, 74, '#f0c040', 20);
     const empty = SIM.emptyBlanks(S.sel);
-    if (knock) { if (Math.floor(t * 2) % 2) txt('똑똑…', 944, 120, '#ff8a7a', 26, 'left', true); }
+    if (knock) { if (Math.floor(t * 2) % 2) txt('똑똑…', 944, 110, '#ff8a7a', 24, 'left', true); }
+    else if (S.firstClue === 'tip') { if (Math.floor(t * 2) % 2) txt('첫 단서 도착 → 수칙서', 944, 108, '#ffd54a', 17, 'left', true); }
     else if (empty.length === 1 && !RS.clear) {
       const b = RR.blanks[empty[0]];
-      if (Math.floor(t * 2) % 2) { sx.fillStyle = '#0d0b09'; const w = b.t === 'n' ? 20 : 90; sx.beginPath(); sx.roundRect(944, 96, w, 22, b.t === 'c' ? 11 : 2); sx.fill(); sx.strokeStyle = '#ffd54a'; sx.lineWidth = 2; sx.stroke(); }
-      txt('마지막 빈칸', 1044, 114, '#ffd54a', 16);
-    } else if (RS.clear) txt('안정화', 944, 114, '#7fc46a', 18);
-    else txt(`빈칸 ${empty.length}`, 944, 114, '#a9a596', 18);
+      if (Math.floor(t * 2) % 2) { sx.fillStyle = '#0d0b09'; const w = b.t === 'n' ? 20 : 90; sx.beginPath(); sx.roundRect(944, 92, w, 20, b.t === 'c' ? 10 : 2); sx.fill(); sx.strokeStyle = '#ffd54a'; sx.lineWidth = 2; sx.stroke(); }
+      txt('마지막 빈칸', 1044, 108, '#ffd54a', 16);
+    } else if (RS.clear) txt('안정화', 944, 108, '#7fc46a', 17);
+    else txt(`빈칸 ${empty.length}`, 944, 108, '#a9a596', 17);
+    // 지난 근무 한 줄 (누르면 그 장면 다시 보기)
+    const ls = S.lastSum;
+    if (ls) {
+      const fresh = SIM.now() - ls.at < 20000 && Math.floor(t * 2) % 2;
+      sx.font = '15px Galmuri11, monospace'; let s = `${ls.day}일차 ${ls.text}`; while (sx.measureText(s).width > 240 && s.length > 4) s = s.slice(0, -2) + '…';
+      txt('▶', 944, 140, '#8aa3b3', 15); txt(s, 962, 140, fresh ? '#ffd54a' : ls.bad ? '#ff8a7a' : '#c9c4b4', 15);
+    }
   }
   // 방 숙련 막대 (25·50·95에서 조각 질이 오른다)
   function drawMastery(r, t) {
