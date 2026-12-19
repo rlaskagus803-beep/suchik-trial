@@ -266,7 +266,9 @@ window.ART = (() => {
   function drawPerson(x, pp) {
     const f = pp.face || {}, by = 25, cx = 8, t = pp.t || 0;
     const st = pp.st || 'walk';
-    const tag = pp.ck === 'tag' ? '#b04ad0' : (pp.tag || '#7fc46a');
+    const cks = [].concat(pp.ck || []); if (pp.noblink) cks.push('noblink'); if (pp.ticket) cks.push('ticket'); if (pp.tagFlip) cks.push('flip');
+    const has = k => cks.includes(k);
+    const tag = has('tag') ? '#b04ad0' : (pp.tag || '#7fc46a');
     if (st === 'dead') {
       R(x, 1, by - 4, 14, 4, C.uni); R(x, 1, by - 1, 14, 1, C.uni2); R(x, 12, by - 5, 4, 4, f.skin || '#e2b58f'); R(x, 12, by - 6, 4, 1, f.hc || '#2a211c'); R(x, 4, by - 3, 2, 1, tag);
       R(x, 0, by, 16, 1, 'rgba(120,10,10,.8)');
@@ -275,29 +277,34 @@ window.ART = (() => {
     const moving = st === 'walk' || st === 'run' || st === 'back';
     const ph = moving ? Math.floor(t * (st === 'run' ? 12 : 6)) % 2 : 0;
     const crouch = st === 'search' ? ({ look: 0, note: 0, chase: 2 }[pp.a] ?? 3) : 0;
-    const ck = pp.ck || (pp.noblink ? 'noblink' : pp.ticket ? 'ticket' : pp.tagFlip ? 'flip' : null);
-    if (ck !== 'noshadow') R(x, cx - 5, by - 1, 11, 2, C.shadow);
+    if (!has('noshadow')) R(x, cx - 5, by - 1, 11, 2, C.shadow);
     R(x, cx - 3, by - 6 + ph, 2, 6 - ph, C.pants); R(x, cx + 1, by - 6 + (moving ? 1 - ph : 0), 2, 6 - (moving ? 1 - ph : 0), C.pants);
     const bt = by - 14 + crouch;
     R(x, cx - 4, bt, 8, 8 - crouch, C.uni); R(x, cx + 2, bt, 2, 8 - crouch, C.uni2);
     const g = pp.grade || 0;
     if (g >= 2 && !crouch) { R(x, cx - 4, bt + 1, 8, 5, '#4d5a40'); R(x, cx - 4, bt + 1, 1, 5, '#3a4530'); R(x, cx + 3, bt + 1, 1, 5, '#3a4530'); R(x, cx - 3, bt + 5, 6, 1, '#3a4530'); }
-    const tx = pp.tagFlip ? cx + 1 : cx - 3; R(x, tx, bt + 2, 2, 1, tag);
+    const tx = has('flip') ? cx + 1 : cx - 3; R(x, tx, bt + 2, 2, 1, tag);
     if (g >= 3) { R(x, cx, bt + 2, 3, 2, '#141414'); if (Math.floor(t * 2) % 2) R(x, cx + 2, bt + 2, 1, 1, '#ff3a2a'); }
     const ht = bt - 6;
     R(x, cx - 3, ht, 6, 6, f.skin || '#e2b58f');
     // 머리 모양
-    const hc = f.hc || '#2a211c', hs = f.hair || 0, fl = pp.tagFlip;
+    const hc = f.hc || '#2a211c', hs = f.hair || 0, fl = has('flip');
     R(x, cx - 3, ht - 1, 6, 2, hc);
     if (hs === 0) R(x, fl ? cx + 1 : cx - 3, ht + 1, 2, 3, hc);
     if (hs === 1) { R(x, cx - 4, ht, 1, 5, hc); R(x, cx + 3, ht, 1, 5, hc); }
     if (hs === 2) R(x, cx - 3, ht - 2, 6, 1, hc);
     if (hs === 3) { R(x, cx - 4, ht, 1, 3, hc); R(x, fl ? cx - 1 : cx, ht + 1, 3, 1, hc); }
+    // 고참 표시: Lv3 빨간 완장 · Lv5 베레모 · Lv7 금별 · Lv9 붉은 목도리
+    const lv = pp.lv || 1;
+    if (lv >= 3) R(x, fl ? cx - 4 : cx + 3, bt + 1, 1, 3, '#d8402a');
+    if (lv >= 5) { R(x, cx - 4, ht - 2, 7, 2, '#2a3a5a'); R(x, fl ? cx - 4 : cx + 2, ht - 3, 2, 1, '#2a3a5a'); }
+    if (lv >= 7) R(x, fl ? cx + 1 : cx - 2, bt + 4, 1, 1, '#ffd54a');
+    if (lv >= 9) { R(x, cx - 3, bt - 1, 6, 1, '#8a1a2a'); R(x, fl ? cx + 2 : cx - 3, bt, 1, 3, '#8a1a2a'); }
     // 눈: 깜빡임 (오염된 직원은 안 깜빡임)
-    const blink = pp.noblink ? false : (Math.floor(t * 10 + (pp.seed || 0)) % 31 === 0);
+    const blink = has('noblink') ? false : (Math.floor(t * 10 + (pp.seed || 0)) % 31 === 0);
     if (!blink) { R(x, cx - 1, ht + 3, 1, 1, '#1a1410'); R(x, cx + 1, ht + 3, 1, 1, '#1a1410'); }
     else { R(x, cx - 1, ht + 3, 3, 1, '#9a6a4a'); }
-    if (pp.noblink) { R(x, cx - 1, ht + 3, 1, 1, '#f4f4f4'); R(x, cx + 1, ht + 3, 1, 1, '#f4f4f4'); R(x, cx - 1, ht + 4, 1, 1, '#1a1410'); R(x, cx + 1, ht + 4, 1, 1, '#1a1410'); }
+    if (has('noblink')) { R(x, cx - 1, ht + 3, 1, 1, '#f4f4f4'); R(x, cx + 1, ht + 3, 1, 1, '#f4f4f4'); R(x, cx - 1, ht + 4, 1, 1, '#1a1410'); R(x, cx + 1, ht + 4, 1, 1, '#1a1410'); }
     if (f.gl) R(x, cx - 2, ht + 3, 5, 1, 'rgba(40,40,60,.8)');
     if (g >= 1) { R(x, cx - 3, ht + 1, 6, 1, '#26262a'); R(x, cx + 2, ht + 1, 2, 1, '#fff3a0'); }
     if (st === 'smile') R(x, cx - 1, ht + 5, 3, 1, '#5a1010');
@@ -321,12 +328,12 @@ window.ART = (() => {
     }
     else if (st === 'tense') { R(x, cx - 6, bt + 1, 3, 2, C.uni); R(x, cx + 3, bt + 1, 3, 2, C.uni); }
     else { R(x, cx + 3, bt + 2, 4, 2, C.uni); if (pp.item === 'torch') R(x, cx + 6, bt + 1, 3, 2, C.torch); else R(x, cx + 5, bt, 3, 4, C.clip); }
-    if (pp.ticket) R(x, cx - 6, bt + 3, 3, 3, '#f4efe2');
-    if (ck === 'button') { R(x, cx - 1, bt + 3, 1, 1, '#e8c23a'); R(x, cx - 1, bt + 5, 1, 1, '#e8c23a'); R(x, cx - 1, bt + 7 - crouch, 1, 1, '#e8c23a'); }
-    if (ck === 'umbrella') { R(x, cx - 7, bt - 2, 1, 12, '#1a1a1a'); R(x, cx - 9, bt - 3, 5, 2, '#2a5aa8'); }
-    if (ck === 'petal') { R(x, cx - 3, bt, 1, 1, '#ffffff'); R(x, cx + 2, bt + 3, 1, 1, '#ffffff'); R(x, cx - 2, bt + 5, 1, 1, '#f4f4f4'); }
-    if (ck === 'breath' && Math.floor(t * 2) % 2) { R(x, cx + 3, ht + 3, 3, 2, 'rgba(240,248,255,.85)'); R(x, cx + 5, ht + 1, 2, 2, 'rgba(240,248,255,.6)'); }
-    if (ck === 'ink') { R(x, cx + 6, bt + 3, 2, 2, '#2a5aa8'); R(x, cx - 5, bt + 6, 2, 2, '#2a5aa8'); }
+    if (has('ticket')) R(x, cx - 6, bt + 3, 3, 3, '#f4efe2');
+    if (has('button')) { R(x, cx - 1, bt + 3, 1, 1, '#e8c23a'); R(x, cx - 1, bt + 5, 1, 1, '#e8c23a'); R(x, cx - 1, bt + 7 - crouch, 1, 1, '#e8c23a'); }
+    if (has('umbrella')) { R(x, cx - 7, bt - 2, 1, 12, '#1a1a1a'); R(x, cx - 9, bt - 3, 5, 2, '#2a5aa8'); }
+    if (has('petal')) { R(x, cx - 3, bt, 1, 1, '#ffffff'); R(x, cx + 2, bt + 3, 1, 1, '#ffffff'); R(x, cx - 2, bt + 5, 1, 1, '#f4f4f4'); }
+    if (has('breath') && Math.floor(t * 2) % 2) { R(x, cx + 3, ht + 3, 3, 2, 'rgba(240,248,255,.85)'); R(x, cx + 5, ht + 1, 2, 2, 'rgba(240,248,255,.6)'); }
+    if (has('ink')) { R(x, cx + 6, bt + 3, 2, 2, '#2a5aa8'); R(x, cx - 5, bt + 6, 2, 2, '#2a5aa8'); }
   }
 
   // ---------- 아이콘 (도트) ----------
@@ -426,7 +433,9 @@ window.ART = (() => {
   // 증명사진 (16x16 도트, 3배)
   function portrait(x, face, o = {}) {
     const f = face || {}, sk = f.skin || '#e2b58f', hc = f.hc || '#2a211c', hs = f.hair || 0;
-    if (o.ck === 'noblink') o.noblink = true; if (o.ck === 'flip') o.flip = true; if (o.ck === 'ticket') o.ticket = true; if (o.ck === 'tag') o.tag = '#b04ad0';
+    const cks = [].concat(o.ck || []), has = k => cks.includes(k);
+    if (has('noblink')) o.noblink = true; if (has('flip')) o.flip = true; if (has('ticket')) o.ticket = true; if (has('tag')) o.tag = '#b04ad0';
+    if (has('band')) o.band = true;
     const t = o.t || 0, fl = o.flip;
     const P = (a, b, w, h, c) => R(x, fl ? 16 - a - w : a, b, w, h, c);
     R(x, 0, 0, 16, 16, o.bg || '#3a4448'); R(x, 0, 0, 16, 1, 'rgba(255,255,255,.08)');
@@ -451,11 +460,17 @@ window.ART = (() => {
     P(7, 8, 2, 1, 'rgba(0,0,0,.15)');
     P(6, 9, 4, 1, o.smile ? '#5a1010' : '#a8705a');
     if (o.ticket) { P(10, 11, 4, 4, '#f4efe2'); P(11, 12, 2, 1, '#c83a2a'); }
-    if (o.ck === 'button') { P(8, 13, 1, 1, '#e8c23a'); P(8, 15, 1, 1, '#e8c23a'); P(7, 14, 1, 1, '#e8c23a'); }
-    if (o.ck === 'umbrella') { P(13, 4, 1, 12, '#1a1a1a'); P(11, 3, 5, 2, '#2a5aa8'); }
-    if (o.ck === 'petal') { P(2, 12, 1, 1, '#ffffff'); P(12, 13, 1, 1, '#ffffff'); P(4, 15, 1, 1, '#ffffff'); }
-    if (o.ck === 'breath') { P(10, 8, 3, 2, 'rgba(240,248,255,.9)'); P(12, 7, 3, 1, 'rgba(240,248,255,.6)'); }
-    if (o.ck === 'ink') { P(1, 14, 3, 2, '#2a5aa8'); P(5, 9, 1, 1, '#2a5aa8'); }
+    if (o.band) { P(9, 4, 3, 1, '#f0ead8'); P(10, 3, 1, 3, '#f0ead8'); }
+    const lv = o.lv || 1;
+    if (lv >= 3) P(13, 12, 2, 3, '#d8402a');
+    if (lv >= 5) { P(3, 1, 10, 2, '#2a3a5a'); P(10, 0, 3, 1, '#2a3a5a'); }
+    if (lv >= 7) P(4, 14, 1, 1, '#ffd54a');
+    if (lv >= 9) { P(3, 11, 10, 1, '#8a1a2a'); P(4, 12, 2, 3, '#8a1a2a'); }
+    if (has('button')) { P(8, 13, 1, 1, '#e8c23a'); P(8, 15, 1, 1, '#e8c23a'); P(7, 14, 1, 1, '#e8c23a'); }
+    if (has('umbrella')) { P(13, 4, 1, 12, '#1a1a1a'); P(11, 3, 5, 2, '#2a5aa8'); }
+    if (has('petal')) { P(2, 12, 1, 1, '#ffffff'); P(12, 13, 1, 1, '#ffffff'); P(4, 15, 1, 1, '#ffffff'); }
+    if (has('breath')) { P(10, 8, 3, 2, 'rgba(240,248,255,.9)'); P(12, 7, 3, 1, 'rgba(240,248,255,.6)'); }
+    if (has('ink')) { P(1, 14, 3, 2, '#2a5aa8'); P(5, 9, 1, 1, '#2a5aa8'); }
   }
   function faceURL(face, opts = {}) {
     const [c, x] = cv('fc', 16, 16); portrait(x, face, opts);

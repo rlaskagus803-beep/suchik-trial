@@ -108,13 +108,18 @@ window.SCENE = (() => {
     if (m) for (let i = 0; i < m.team.length; i++) {
       const s = staffAt(m, i, tau), info = (opts.staffInfo || [])[i] || {};
       if (s.st === 'in' || s.st === 'gone') { people.push(null); continue; }
-      const pp = { x: s.x, y: s.y, st: s.st, a: s.a, t, face: info.face, tag: info.tag, item: (info.grade || 0) === 0 ? 'torch' : 'clip', grade: info.grade || 0, flip: s.dir < 0, seed: i * 7,
-        noblink: info.contam && info.contamKind === 'noblink', ticket: info.contam && info.contamKind === 'ticket', tagFlip: info.contam && info.contamKind === 'flip' , ck: info.contam ? info.contamKind : null };
+      const pp = { x: s.x, y: s.y, st: s.st, a: s.a, t, face: info.face, tag: info.tag, item: (info.grade || 0) === 0 ? 'torch' : 'clip', grade: info.grade || 0, lv: info.lv || 1, flip: s.dir < 0, seed: i * 7,
+        noblink: info.contam && info.contamKind === 'noblink', ticket: info.contam && info.contamKind === 'ticket', tagFlip: info.contam && info.contamKind === 'flip' , ck: [info.gk, info.contam ? info.contamKind : null].filter(Boolean) };
       if (s.st === 'vanish') pp.fade = Math.max(0, 1 - s.since / 0.02);
       if (s.st === 'back') pp.flip = false;
       if (s.st === 'search') { pp.v = s.v; if (s.a === 'look' && s.v === 0) pp.flip = Math.floor(t * 1.2 + i) % 2 === 1; }
       people.push(pp);
     }
+    // 안정화한 방: 상주 직원이 천천히 순찰하며 점검 (CCTV용)
+    if (!m && opts.workers) opts.workers.forEach((w, i) => {
+      const p2 = t * 0.22 + i * 2.3, cyc = p2 % 5, st = cyc < 3.2 ? 'walk' : 'search', sw = Math.sin(p2 * 0.9);
+      people.push({ x: 120 + i * 46 + sw * 34, y: 52 + i * 9, st, a: ['look', 'probe', 'note', 'chase'][i % 4], v: i % 2, t, face: w.face, tag: w.tag, grade: w.grade, lv: 1, item: w.grade ? 'clip' : 'torch', flip: Math.cos(p2 * 0.9) < 0, seed: i * 5 });
+    });
     // 엘리베이터 문
     let open = 0;
     if (m) {
